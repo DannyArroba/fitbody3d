@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f4ee" />
+    <meta
+      name="description"
+      content="FitBody3D reúne tus mediciones corporales, gráficos de progreso y una guía visual 3D."
+    />
+    <title>FitBody3D · Seguimiento corporal</title>
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./assets/styles.css" />
+    <script defer src="./assets/model-data.js"></script>
+    <script defer src="./assets/body-viewer.js"></script>
+    <script defer src="./assets/app.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <span class="brand-mark"
+            ><svg viewBox="0 0 34 34" fill="none" width="31" height="31" aria-hidden="true">
+              <path
+                d="M3 18h6l4-10 7 18 4-9h7"
+                stroke="currentColor"
+                stroke-width="3.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              /></svg
+          ></span>
+          <div class="brand-name">FitBody<span>3D</span><small>Seguimiento corporal</small></div>
+        </div>
+        <div class="nav-group-label">SEGUIMIENTO</div>
+        <nav class="nav" aria-label="Secciones">
+          <button class="nav-link active" data-view="dashboard">
+            <span class="nav-icon" data-icon="layout"></span><span>Resumen</span>
+          </button>
+          <button class="nav-link" data-view="medidas">
+            <span class="nav-icon" data-icon="ruler"></span><span>Historial</span>
+          </button>
+          <button class="nav-link" data-view="cuerpo">
+            <span class="nav-icon" data-icon="body"></span><span>Visor corporal</span>
+          </button>
+          <button class="nav-link" data-view="objetivos">
+            <span class="nav-icon" data-icon="target"></span><span>Objetivos</span>
+          </button>
+          <button class="nav-link" data-view="calendario">
+            <span class="nav-icon" data-icon="calendar"></span><span>Calendario</span>
+          </button>
+        </nav>
+        <div class="nav-group-label second-group">HERRAMIENTAS</div>
+        <nav class="nav">
+          <button class="nav-link" data-view="guia">
+            <span class="nav-icon" data-icon="info"></span><span>Guía de medición</span>
+          </button>
+          <button class="nav-link" data-view="datos">
+            <span class="nav-icon" data-icon="download"></span><span>Datos y respaldos</span>
+          </button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="side-tip">
+            <span data-icon="shield"></span>
+            <div>
+              <strong>Almacenamiento local</strong>
+              <p>Tus registros quedan en este navegador.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div class="scrim" id="scrim"></div>
+      <div class="main-shell">
+        <header class="topbar">
+          <div class="top-left">
+            <button
+              class="menu-btn icon-btn"
+              id="menuBtn"
+              aria-label="Abrir menú"
+              aria-controls="sidebar"
+              aria-expanded="false"
+            >
+              <span data-icon="menu"></span></button
+            ><span class="breadcrumb">Seguimiento <b>/</b> <span id="crumb">Resumen</span></span>
+          </div>
+          <div class="top-right">
+            <button class="header-day" id="todayBtn" title="Ir al calendario">
+              <span data-icon="calendar"></span><span id="headerDate"></span></button
+            ><button
+              class="icon-btn"
+              id="avatarBtn"
+              title="Datos y respaldos"
+              aria-label="Datos y respaldos"
+            >
+              <span data-icon="database"></span>
+            </button>
+          </div>
+        </header>
+        <main class="main-content" id="mainContent">
+          <section class="view active" id="view-dashboard" aria-labelledby="dashboardTitle">
+            <div class="welcome-row">
+              <div>
+                <h1 id="dashboardTitle">Seguimiento corporal</h1>
+                <p class="page-lead">Registra tus medidas y observa cómo cambian con el tiempo.</p>
+              </div>
+              <button class="btn btn-accent" data-add>
+                <span data-icon="plus"></span> Nueva medición
+              </button>
+            </div>
+            <div class="dashboard-grid">
+              <div class="dashboard-data">
+                <div class="kpi-grid" id="kpis"></div>
+                <article class="panel chart-panel" id="chartSection">
+                  <div class="panel-heading">
+                    <h2>Evolución de medidas</h2>
+                    <div class="panel-control">
+                      <select id="chartMetric" aria-label="Zona corporal para el gráfico"></select>
+                      <select id="chartWindow" aria-label="Período del gráfico">
+                        <option value="30">30 días</option>
+                        <option value="90" selected>90 días</option>
+                        <option value="180">180 días</option>
+                        <option value="all">Todo</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="trend-meta">
+                    <div>
+                      <span id="chartValue" class="trend-value">—</span
+                      ><span class="trend-unit" id="chartUnit">cm</span>
+                    </div>
+                    <span id="chartDelta" class="trend-delta"></span>
+                  </div>
+                  <div class="chart-container" id="chartContainer">
+                    <svg
+                      id="trendChart"
+                      role="img"
+                      aria-label="Gráfico de progreso"
+                      viewBox="0 0 680 252"
+                      preserveAspectRatio="none"
+                    ></svg>
+                    <div class="chart-empty hidden" id="chartEmpty">
+                      <span class="empty-icon" data-icon="activity"></span>
+                      <strong id="chartEmptyTitle">Tu primera medición</strong>
+                      <span id="chartEmptyText"
+                        >Registra una medida para empezar a seguir su evolución.</span
+                      >
+                      <button class="inline-link" data-add>
+                        Registrar medición <span aria-hidden="true">↗</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="chart-footer">
+                    <span><i class="legend-dot"></i> Mediciones registradas</span
+                    ><span id="chartRange"></span>
+                  </div>
+                </article>
+              </div>
+              <article class="panel body-panel" id="bodySection">
+                <div class="panel-heading">
+                  <h2>Visor corporal <span class="badge-3d">3D</span></h2>
+                  <button
+                    id="resetView"
+                    class="ghost-icon"
+                    title="Reiniciar vista"
+                    aria-label="Reiniciar vista"
+                  >
+                    <span data-icon="rotate"></span>
+                  </button>
+                </div>
+                <div class="model-controls">
+                  <div class="segmented" role="group" aria-label="Orientación">
+                    <button id="frontBtn" class="active" aria-pressed="true">Frente</button>
+                    <button id="backBtn" aria-pressed="false">Espalda</button>
+                  </div>
+                  <div class="zoom-controls" role="group" aria-label="Zoom del visor">
+                    <button id="zoomOut" class="ghost-icon" aria-label="Alejar">−</button>
+                    <button id="zoomIn" class="ghost-icon" aria-label="Acercar">+</button>
+                  </div>
+                </div>
+                <div class="model-scene">
+                  <canvas id="bodyMesh" aria-hidden="true"></canvas>
+                  <canvas
+                    id="bodyCanvas"
+                    aria-label="Modelo corporal 3D. Usa las flechas para girar."
+                    tabindex="0"
+                  ></canvas>
+                  <div class="model-fallback hidden" id="modelFallback">
+                    <img src="./assets/body-reference.webp" alt="Vista frontal del modelo corporal" />
+                    <p>Vista interactiva no disponible en este navegador.</p>
+                  </div>
+                  <div class="model-overlay" id="modelHint">
+                    <span>Arrastra para girar</span><span id="rotationLabel">0°</span>
+                  </div>
+                </div>
+                <div class="selected-muscle">
+                  <div class="zone-content">
+                    <label for="bodyMetric">Zona de medición</label>
+                    <select id="bodyMetric"></select>
+                    <p id="selectedHow"></p>
+                  </div>
+                  <button
+                    class="small-arrow ghost-icon"
+                    id="showMetricBtn"
+                    aria-label="Ver evolución de esta zona"
+                    title="Ver evolución de esta zona"
+                  >
+                    ↗
+                  </button>
+                </div>
+              </article>
+            </div>
+            <div class="lower-grid">
+              <article class="panel mini-panel">
+                <div class="panel-heading">
+                  <h2>Últimas mediciones</h2>
+                  <button class="text-link" data-nav="medidas">
+                    Ver historial <span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+                <div id="recentEntries" class="recent-list"></div>
+              </article>
+              <article class="panel mini-panel">
+                <div class="panel-heading">
+                  <h2>Entrenamiento semanal</h2>
+                  <span class="week-badge" id="weekRange"></span>
+                </div>
+                <div class="week-days" id="weekDays"></div>
+                <div class="routine-bottom">
+                  <span id="weekSummary"></span><span data-icon="dumbbell"></span>
+                </div>
+              </article>
+            </div>
+          </section>
+          <section class="view" id="view-medidas">
+            <div class="section-intro">
+              <div>
+                <h1>Historial de mediciones</h1>
+                <p class="page-lead">Consulta, busca o edita tus mediciones.</p>
+              </div>
+              <button class="btn btn-accent" data-add>
+                <span data-icon="plus"></span> Agregar registro
+              </button>
+            </div>
+            <div class="panel history-panel">
+              <div class="history-toolbar">
+                <div class="search-wrap">
+                  <span data-icon="search"></span
+                  ><input
+                    id="historySearch"
+                    type="search"
+                    placeholder="Buscar por fecha o nota"
+                    aria-label="Buscar registros"
+                  />
+                </div>
+                <span class="table-count" id="historyCount"></span>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead id="historyHead"></thead>
+                  <tbody id="historyBody"></tbody>
+                </table>
+              </div>
+              <div id="historyEmpty" class="table-empty hidden">
+                Sin registros para mostrar. ¡Registra tu primera medida!
+              </div>
+            </div>
+          </section>
+          <section class="view" id="view-objetivos">
+            <div class="section-intro">
+              <div>
+                <h1>Objetivos personales</h1>
+                <p class="page-lead">Define una meta por zona y compárala con tu primera medición.</p>
+              </div>
+              <button class="btn btn-subtle" id="goToGuide">Cómo medir <span>↗</span></button>
+            </div>
+            <div class="goals-headline panel">
+              <div class="goal-icon-big"><span data-icon="target"></span></div>
+              <div><h2>Progreso de tus objetivos</h2></div>
+              <div class="goal-overview">
+                <strong id="goalsMet">0 / 0</strong><span>metas alcanzadas</span>
+              </div>
+            </div>
+            <div class="goals-grid" id="goalsGrid"></div>
+          </section>
+          <section class="view" id="view-calendario">
+            <div class="section-intro">
+              <div>
+                <h1>Calendario</h1>
+                <p class="page-lead">Consulta tus mediciones y los días en que entrenaste.</p>
+              </div>
+              <button class="btn btn-accent" data-add>
+                <span data-icon="plus"></span> Registrar hoy
+              </button>
+            </div>
+            <div class="calendar-layout">
+              <div class="panel calendar-card">
+                <div class="calendar-heading">
+                  <button class="ghost-icon" id="prevMonth" aria-label="Mes anterior">
+                    <span data-icon="chevron-left"></span>
+                  </button>
+                  <h2 id="calendarMonth"></h2>
+                  <button class="ghost-icon" id="nextMonth" aria-label="Mes siguiente">
+                    <span data-icon="chevron-right"></span></button
+                  ><button class="btn btn-small btn-subtle" id="calendarToday">Hoy</button>
+                </div>
+                <div class="calendar-weekheads">
+                  <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span
+                  ><span>Sáb</span><span>Dom</span>
+                </div>
+                <div class="calendar-grid" id="calendarGrid"></div>
+                <div class="calendar-key">
+                  <span><i class="key-dot filled"></i> Con medición</span
+                  ><span><i class="key-dot training"></i> Entrenamiento</span>
+                </div>
+              </div>
+              <div class="panel calendar-detail">
+                <h2 id="selectedDateTitle">Hoy</h2>
+                <p id="selectedDayDesc" class="muted"></p>
+                <div id="selectedDayMeasurements"></div>
+                <button class="btn btn-accent full-btn" id="calendarAddBtn">
+                  <span data-icon="plus"></span> Registrar este día
+                </button>
+                <div class="calendar-tip">
+                  <span data-icon="info"></span> Una medición semanal suele mostrar tendencias más útiles
+                  que medir los perímetros a diario.
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="view" id="view-guia">
+            <div class="section-intro">
+              <div>
+                <h1>Guía de medición</h1>
+                <p class="page-lead">Consulta dónde colocar la cinta para medir cada zona.</p>
+              </div>
+              <button class="btn btn-subtle" data-nav="cuerpo">Abrir visor corporal ↗</button>
+            </div>
+            <div class="guide-banner panel">
+              <div class="guide-banner-icon"><span data-icon="ruler"></span></div>
+              <div>
+                <h2>Siempre el mismo punto. Siempre las mismas condiciones.</h2>
+                <p>
+                  Mide con el músculo relajado, sin comprimir la piel, preferiblemente a la misma hora y
+                  antes de entrenar. Una cinta horizontal facilita comparar.
+                </p>
+              </div>
+            </div>
+            <div class="guide-grid" id="guideGrid"></div>
+            <div class="disclaimer panel">
+              <span data-icon="info"></span>
+              <div>
+                <strong>¿Más centímetros significa más músculo?</strong>
+                <p>
+                  No necesariamente. Los perímetros también cambian con grasa, hidratación, inflamación y
+                  entrenamiento reciente. Combina las mediciones con tu fuerza, fotografías comparables y
+                  evolución durante varias semanas.
+                </p>
+              </div>
+            </div>
+          </section>
+          <section class="view" id="view-datos">
+            <div class="section-intro">
+              <div>
+                <h1>Datos y respaldos</h1>
+                <p class="page-lead">Exporta tus mediciones o restaura un respaldo.</p>
+              </div>
+            </div>
+            <div class="data-options-grid">
+              <div class="panel data-option">
+                <div class="option-icon lime"><span data-icon="download"></span></div>
+                <h2>Exportar a Excel (CSV)</h2>
+                <p>Descarga una tabla de tus mediciones que podrás abrir en Microsoft Excel.</p>
+                <button class="btn btn-subtle full-btn" id="exportCSV">
+                  Descargar CSV <span>↗</span>
+                </button>
+              </div>
+              <div class="panel data-option">
+                <div class="option-icon aqua"><span data-icon="database"></span></div>
+                <h2>Copia de seguridad</h2>
+                <p>Guarda tus registros, objetivos y rutina semanal en un archivo JSON.</p>
+                <button class="btn btn-subtle full-btn" id="exportJSON">
+                  Descargar respaldo <span>↗</span>
+                </button>
+              </div>
+              <div class="panel data-option">
+                <div class="option-icon blue"><span data-icon="upload"></span></div>
+                <h2>Restaurar mis datos</h2>
+                <p>Importa un archivo JSON de FitBody3D para recuperar tu información.</p>
+                <button class="btn btn-subtle full-btn" id="importJSON">
+                  Seleccionar archivo <span>↗</span></button
+                ><input id="importFile" type="file" accept=".json,application/json" hidden />
+              </div>
+            </div>
+            <div class="panel danger-zone">
+              <div>
+                <h2>Empezar de nuevo</h2>
+                <p>
+                  Borra todos tus registros y metas de este navegador. Primero descarga una copia si
+                  quieres conservarlos.
+                </p>
+              </div>
+              <button class="btn btn-danger" id="clearAll">Borrar mis datos</button>
+            </div>
+            <p class="storage-note">
+              <span data-icon="shield"></span> Los datos se guardan localmente con almacenamiento del
+              navegador. Si limpias datos de navegación, cambias de navegador o dispositivo, podrían
+              perderse. Haz copias periódicas en JSON.
+            </p>
+          </section>
+          <footer class="page-footer">
+            <span>FitBody3D</span
+            ><a href="https://github.com/DannyArroba/fitbody3d">Código en GitHub ↗</a>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <div
+      class="modal-backdrop hidden"
+      id="recordModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modalTitle"
+    >
+      <div class="record-modal">
+        <div class="modal-header">
+          <div>
+            <h2 id="modalTitle">Nueva medición</h2>
+            <p>Deja en blanco los campos que no midas hoy.</p>
+          </div>
+          <button class="icon-btn" id="closeModal" title="Cerrar" aria-label="Cerrar">
+            <span data-icon="x"></span>
+          </button>
+        </div>
+        <form id="recordForm">
+          <div class="modal-scroll">
+            <label class="date-label"
+              >Fecha de medición<input id="recordDate" name="date" type="date" required
+            /></label>
+            <div class="form-section-heading">MEDIDAS CORPORALES</div>
+            <div class="form-grid" id="formFields"></div>
+            <div class="form-section-heading">CONTEXTO DEL DÍA</div>
+            <div class="form-grid">
+              <label class="field"
+                ><span>Entrenamiento del día</span
+                ><select id="didTrain" name="trained">
+                  <option value="">No indicado</option>
+                  <option value="si">Sí, entrené</option>
+                  <option value="no">Día de descanso</option>
+                </select></label
+              ><label class="field"
+                ><span>Cómo te sentiste</span
+                ><select id="mood" name="mood">
+                  <option value="">No indicado</option>
+                  <option value="excelente">Excelente</option>
+                  <option value="bien">Bien</option>
+                  <option value="normal">Normal</option>
+                  <option value="cansado">Cansado/a</option>
+                </select></label
+              >
+            </div>
+            <label class="field note-field"
+              ><span>Notas personales</span
+              ><textarea
+                id="recordNotes"
+                name="notes"
+                rows="3"
+                maxlength="400"
+                placeholder="Condiciones de la medición o detalles del entrenamiento"
+              ></textarea>
+            </label>
+            <p class="form-note">
+              No hace falta medir todas las zonas cada día. La consistencia importa más que la
+              frecuencia.
+            </p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-subtle" id="cancelModal">Cancelar</button
+            ><button type="submit" class="btn btn-accent" id="saveRecord">
+              <span data-icon="check"></span> Guardar medición
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>
