@@ -3,6 +3,9 @@
   const $ = (id) => document.getElementById(id),
     $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const icons = {
+    users:
+      '<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m1-16a3 3 0 0 1 0 6m5 10v-2a5 5 0 0 0-3-4.6"/>',
+    edit: '<path d="m13 6 5 5M4 20l4-.5L20 7.5a2.8 2.8 0 0 0-4-4L4.5 15.5 4 20Z"/>',
     layout:
       '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     ruler:
@@ -143,8 +146,8 @@
   const metricByKey = Object.fromEntries(metrics.map((m) => [m.key, m]));
   // Keep the original key so existing records on this origin remain available.
   const keyStorage = "fitmetric-state-v1";
-  const emptyState = () => ({ entries: [], goals: {}, training: {} });
-  function load() {
+  const emptyState = () => ({ entries: [], goals: {}, training: {}, checkins: {}, appointments: [] });
+  function loadLegacy() {
     try {
       const stored = JSON.parse(localStorage.getItem(keyStorage) || "null");
       return stored ? normalizeState(stored) : emptyState();
@@ -152,9 +155,10 @@
       return emptyState();
     }
   }
-  let state,
+  let state = emptyState(),
+    activeClient = null,
     editingId = null,
-    view = "dashboard",
+    view = "general",
     selectedMetric = "cintura",
     chartWindow = "90",
     previousFocus = null;
@@ -225,21 +229,37 @@
     for (const [date, value] of Object.entries(data.training || {})) {
       if (validDate(date) && typeof value === "boolean") training[date] = value;
     }
-    return { entries: [...entries.values()], goals, training };
+    const checkins = {};
+    for (const [date, status] of Object.entries(data.checkins || {})) {
+      if (validDate(date) && ["measured", "missed"].includes(status)) checkins[date] = status;
+    }
+    for (const date of entries.keys()) delete checkins[date];
+    const appointments = new Map();
+    for (const item of Array.isArray(data.appointments) ? data.appointments : []) {
+      if (!item || !validDate(item.date) || typeof item.id !== "string") continue;
+      appointments.set(item.id, {
+        id: item.id,
+        date: item.date,
+        time: /^([01]\d|2[0-3]):[0-5]\d$/.test(item.time) ? item.time : "",
+        title: typeof item.title === "string" ? item.title.slice(0, 80) : "Medición de seguimiento",
+      });
+    }
+    return {
+      entries: [...entries.values()],
+      goals,
+      training,
+      checkins,
+      appointments: [...appointments.values()],
+    };
   }
 
-  state = load();
   const getEntries = () => [...state.entries].sort((a, b) => a.date.localeCompare(b.date));
   const isTraining = (date) =>
     state.training[date] ?? state.entries.some((row) => row.date === date && row.trained === "si");
   function persist() {
-    try {
-      localStorage.setItem(keyStorage, JSON.stringify(state));
-      return true;
-    } catch (e) {
-      toast("El navegador bloqueó el guardado local. Exporta tus datos en JSON.", "error");
-      return false;
-    }
+    if (!activeClient) return false;
+    activeClient.data = state;
+    return directory.persist(activeClient);
   }
   function toast(msg, type = "good") {
     let d = document.createElement("div");
@@ -249,7 +269,16 @@
     setTimeout(() => d.remove(), 4000);
   }
   function navigate(to) {
-    view = to === "cuerpo" ? "dashboard" : to;
+    const generalView = ["general", "clientes", "agenda", "metas"].includes(to);
+    if (!activeClient && !generalView) return;
+    if (generalView) {
+      activeClient = null;
+      state = emptyState();
+      directory.refresh();
+    }
+    $("clientNavigation").hidden = !activeClient;
+    $("avatarBtn").hidden = !activeClient;
+    view = ["cuerpo", "calendario"].includes(to) ? "dashboard" : to;
     $$(".view").forEach((section) => section.classList.toggle("active", section.id === "view-" + view));
     $$(".nav-link").forEach((button) => {
       const active = button.dataset.view === to;
@@ -258,6 +287,10 @@
       else button.removeAttribute("aria-current");
     });
     const names = {
+      general: "Resumen",
+      agenda: "Agenda",
+      metas: "Objetivos generales",
+      clientes: "Clientes",
       dashboard: "Resumen",
       cuerpo: "Visor corporal",
       medidas: "Historial",
@@ -266,11 +299,12 @@
       guia: "Guía de medición",
       datos: "Datos y respaldos",
     };
-    $("crumb").textContent = names[to];
+    $("crumb").textContent = activeClient ? `${activeClient.name} / ${names[to]}` : names[to];
     setMenu(false);
     render();
-    if (to === "cuerpo") {
-      requestAnimationFrame(() => $("bodySection").scrollIntoView({ block: "start" }));
+    const section = { cuerpo: "bodySection", calendario: "profileCalendar" }[to];
+    if (section) {
+      requestAnimationFrame(() => $(section).scrollIntoView({ block: "start" }));
     } else {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
@@ -280,6 +314,11 @@
   $$("[data-add]").forEach((b) => b.addEventListener("click", () => openModal()));
   $("avatarBtn").onclick = () => navigate("datos");
   $("todayBtn").onclick = () => {
+    if (!activeClient) {
+      $("agendaFilter").value = "upcoming";
+      navigate("agenda");
+      return;
+    }
     selectedCalendarDate = today;
     calendarCursor = new Date();
     navigate("calendario");
@@ -289,8 +328,14 @@
     $("scrim").classList.toggle("show", open);
     $("menuBtn").setAttribute("aria-expanded", open);
   }
-  $("menuBtn").onclick = () => setMenu($("menuBtn").getAttribute("aria-expanded") !== "true");
-  $("scrim").onclick = () => setMenu(false);
+  $("menuBtn").onclick = () => {
+    setMenu(true);
+    requestAnimationFrame(() => $("closeMenu").focus({ preventScroll: true }));
+  };
+  $("closeMenu").onclick = $("scrim").onclick = () => {
+    setMenu(false);
+    $("menuBtn").focus();
+  };
   $("headerDate").textContent = new Intl.DateTimeFormat("es-EC", {
     day: "numeric",
     month: "short",
@@ -369,14 +414,15 @@
       $("trendChart").innerHTML = "";
       return;
     }
-    const W = 680,
-      H = 252,
-      L = 52,
-      R = 18,
+    const W = $("chartContainer").clientWidth || 680,
+      H = $("chartContainer").clientHeight || 252,
+      L = 42,
+      R = 22,
       T = 15,
-      B = 32,
+      B = 26,
       innerW = W - L - R,
       innerH = H - T - B;
+    $("trendChart").setAttribute("viewBox", `0 0 ${W} ${H}`);
     let values = ps.map((p) => p.value),
       low = Math.min(...values),
       high = Math.max(...values),
@@ -385,34 +431,34 @@
       ymax = high + padding;
     const minT = parseDate(ps[0].date).getTime(),
       maxT = parseDate(ps.at(-1).date).getTime();
-    const xp = (p, i) =>
+    const xp = (p) =>
       maxT === minT
         ? L + innerW / 2
         : L + ((parseDate(p.date).getTime() - minT) / (maxT - minT)) * innerW;
     const yp = (v) => T + ((ymax - v) / (ymax - ymin)) * innerH;
-    let coords = ps.map((p, i) => [xp(p, i), yp(p.value)]);
+    let coords = ps.map((p) => [xp(p), yp(p.value)]);
     let d = coords.map((c, i) => `${i ? "L" : "M"}${c[0].toFixed(2)} ${c[1].toFixed(2)}`).join(" ");
     let area = d + ` L${coords.at(-1)[0]} ${H - B} L${coords[0][0]} ${H - B} Z`;
     let grid = Array.from({ length: 5 }, (_, i) => {
       let v = ymax - ((ymax - ymin) * i) / 4,
         y = T + (i * innerH) / 4;
-      return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#354d35" stroke-opacity=".16" stroke-dasharray="3,5"/><text x="${L - 9}" y="${y + 4}" fill="#566355" font-size="15" text-anchor="end">${nfmt(v)}</text>`;
+      return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#afc8cf" stroke-opacity=".18" stroke-dasharray="3,5"/><text x="${L - 8}" y="${y + 4}" fill="#a5b5bb" font-size="11" text-anchor="end">${nfmt(v)}</text>`;
     }).join("");
     const dateLabels = ps.length > 2 ? [ps[0], ps[Math.floor((ps.length - 1) / 2)], ps.at(-1)] : ps;
     let labels = dateLabels
       .map(
-        (p, i) =>
-          `<text x="${xp(p, i)}" y="${H - 9}" fill="#566355" font-size="15" text-anchor="middle">${esc(fmtDate(p.date, { day: "numeric", month: "short" }))}</text>`,
+        (p) =>
+          `<text x="${xp(p)}" y="${H - 8}" fill="#a5b5bb" font-size="11" text-anchor="middle">${esc(fmtDate(p.date, { day: "numeric", month: "short" }))}</text>`,
       )
       .join("");
     const dots = coords
       .map(
         (c, i) =>
-          `<circle cx="${c[0]}" cy="${c[1]}" r="${i === coords.length - 1 ? 5 : 3.5}" fill="#648457" stroke="#fff" stroke-width="2"><title>${esc(fmtDate(ps[i].date))}: ${nfmt(ps[i].value)} ${unit}</title></circle>`,
+          `<circle cx="${c[0]}" cy="${c[1]}" r="${i === coords.length - 1 ? 5 : 3.5}" fill="#c0f779" stroke="#182722" stroke-width="2"><title>${esc(fmtDate(ps[i].date))}: ${nfmt(ps[i].value)} ${unit}</title></circle>`,
       )
       .join("");
     $("trendChart").innerHTML =
-      `<defs><linearGradient id="chartFade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8cb872" stop-opacity=".24"/><stop offset="1" stop-color="#8cb872" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#chartFade)"/><path d="${d}" stroke="#51794b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>${dots}${labels}`;
+      `<defs><linearGradient id="chartFade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a8e571" stop-opacity=".24"/><stop offset="1" stop-color="#a8e571" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#chartFade)"/><path d="${d}" stroke="#b8f37a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>${dots}${labels}`;
   }
   function renderRecent() {
     let e = getEntries().slice(-3).reverse();
@@ -449,7 +495,6 @@
   }
   function renderHistory() {
     let cols = [
-      "date",
       "peso",
       "cuello",
       "hombros",
@@ -466,9 +511,9 @@
       "pantorrillaD",
     ];
     $("historyHead").innerHTML =
-      "<tr>" +
-      cols.map((k) => `<th>${k === "date" ? "Fecha" : esc(metricByKey[k].name)}</th>`).join("") +
-      "<th>Acciones</th></tr>";
+      "<tr><th>Fecha</th><th>Acciones</th>" +
+      cols.map((key) => `<th>${esc(metricByKey[key].name)} · ${metricByKey[key].unit}</th>`).join("") +
+      "</tr>";
     let search = $("historySearch").value.trim().toLowerCase();
     let e = getEntries()
       .slice()
@@ -476,46 +521,46 @@
       .filter((row) =>
         `${row.date} ${fmtDate(row.date)} ${row.notes || ""}`.toLowerCase().includes(search),
       );
-    $("historyCount").textContent = `${e.length} registros`;
+    $("historyCount").textContent = `${e.length} ${e.length === 1 ? "registro" : "registros"}`;
     $("historyBody").innerHTML = e
       .map(
         (row) =>
-          `<tr><td>${esc(fmtDate(row.date))}</td>${cols
-            .slice(1)
-            .map((k) => `<td>${isVal(row[k]) ? nfmt(Number(row[k])) : "—"}</td>`)
-            .join(
-              "",
-            )}<td><div class="action-cell"><button class="tiny-btn" data-edit="${esc(row.id)}">Editar</button><button class="tiny-btn remove" data-delete="${esc(row.id)}">Borrar</button></div></td></tr>`,
+          `<tr><td>${esc(fmtDate(row.date))}</td>
+            <td><div class="action-cell"><button class="tiny-btn" data-edit="${esc(row.id)}">Editar</button><button class="tiny-btn remove" data-delete="${esc(row.id)}">Borrar</button></div></td>${cols
+              .map((k) => `<td>${isVal(row[k]) ? nfmt(Number(row[k])) : "—"}</td>`)
+              .join("")}</tr>`,
       )
       .join("");
     $("historyEmpty").classList.toggle("hidden", e.length > 0);
   }
+  function readGoal(data, key) {
+    const goal = data.goals[key];
+    const dir = goal?.dir || (metricByKey[key].typ === "down" ? "down" : "up");
+    const value = Number(goal?.target);
+    const values = data.entries
+      .filter((row) => isVal(row[key]))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const first = Number(values[0]?.[key]);
+    const last = Number(values.at(-1)?.[key]);
+    const valid = isVal(value);
+    const met = valid && isVal(last) && (dir === "down" ? last <= value : last >= value);
+    const toward = (dir === "down" && first > value) || (dir === "up" && first < value);
+    const progress = met
+      ? 100
+      : valid && toward && isVal(last)
+        ? Math.max(0, Math.min(100, ((last - first) / (value - first)) * 100))
+        : 0;
+    return { value, dir, last, valid, progress, met };
+  }
+
   function renderGoals() {
     let met = 0,
       total = 0;
     $("goalsGrid").innerHTML = metrics
       .map((m) => {
-        let goal = state.goals[m.key],
-          value = Number(goal?.target),
-          dir = goal?.dir || (m.typ === "down" ? "down" : "up"),
-          pts = pointsOf(m.key),
-          first = pts[0]?.value,
-          last = pts.at(-1)?.value,
-          valid = goal && Number.isFinite(value) && value > 0,
-          progress = 0,
-          metGoal = false;
-        if (valid) {
-          total++;
-          if (isVal(last)) {
-            metGoal = dir === "down" ? last <= value : last >= value;
-            if (metGoal) {
-              met++;
-              progress = 100;
-            } else if ((dir === "down" && first > value) || (dir === "up" && first < value)) {
-              progress = Math.max(0, Math.min(100, ((last - first) / (value - first)) * 100));
-            }
-          }
-        }
+        const { value, dir, last, valid, progress, met: metGoal } = readGoal(state, m.key);
+        if (valid) total++;
+        if (metGoal) met++;
         return `<article class="panel goal-card"><div class="goal-top"><div class="goal-name">${esc(m.name)}</div><span class="goal-type">${m.unit}</span></div><div class="goal-readings"><strong>${isVal(last) ? nfmt(last) : "—"}</strong><small>${m.unit} actual${valid ? " · meta " + nfmt(value) : ""}</small></div><div class="goal-bar"><div style="width:${valid ? progress : 0}%"></div></div><div class="goal-current"><span>${valid ? (metGoal ? "✓ ¡Meta alcanzada!" : isVal(last) ? nfmt(progress) + "% del recorrido" : "Pendiente de medir") : "Sin objetivo definido"}</span><span>${valid ? `${dir === "down" ? "↓ Reducir" : "↑ Aumentar"}` : "Personaliza tu meta"}</span></div><form class="goal-form" data-goal="${m.key}"><input type="number" min="1" max="1000" step="0.1" inputmode="decimal" value="${valid ? value : ""}" placeholder="Meta en ${m.unit}" aria-label="Meta para ${esc(m.name)}" required><select aria-label="Dirección de cambio"><option value="up" ${dir === "up" ? "selected" : ""}>↑ Subir</option><option value="down" ${dir === "down" ? "selected" : ""}>↓ Bajar</option></select><button type="submit" aria-label="Guardar meta">✓</button></form></article>`;
       })
       .join("");
@@ -523,19 +568,25 @@
   }
   let calendarCursor = new Date(),
     selectedCalendarDate = today;
+  const statusLabels = { measured: "Medido", missed: "No medido", "": "Sin marcar" };
+
   function renderCalendar() {
-    let y = calendarCursor.getFullYear(),
-      m = calendarCursor.getMonth(),
-      monthStart = new Date(y, m, 1),
-      weekday = (monthStart.getDay() + 6) % 7;
-    let cells = [];
-    for (let i = 0; i < 42; i++) {
-      let d = new Date(y, m, 1 - weekday + i),
-        ds = dateISO(d);
-      let entry = getEntries().some((e) => e.date === ds);
-      let trained = isTraining(ds);
+    const y = calendarCursor.getFullYear();
+    const m = calendarCursor.getMonth();
+    const weekday = (new Date(y, m, 1).getDay() + 6) % 7;
+    const entriesByDate = new Map(state.entries.map((entry) => [entry.date, entry]));
+    const statusOf = (date) => (entriesByDate.has(date) ? "measured" : state.checkins[date] || "");
+    const activeDay = document.activeElement?.dataset.day;
+    const scheduledDates = new Set(state.appointments.map((appointment) => appointment.date));
+    const cells = [];
+    for (let index = 0; index < 42; index++) {
+      const day = new Date(y, m, 1 - weekday + index);
+      const date = dateISO(day);
+      const status = statusOf(date);
+      const trained = isTraining(date);
+      const selected = date === selectedCalendarDate;
       cells.push(
-        `<button data-day="${ds}" class="${d.getMonth() !== m ? "outside" : ""} ${ds === today ? "today" : ""} ${ds === selectedCalendarDate ? "selected" : ""}" aria-label="${esc(fmtDate(ds))}${entry ? ", tiene mediciones" : ""}"><span>${d.getDate()}</span><span class="calendar-dots">${entry ? '<i class="calendar-dot"></i>' : ""}${trained ? '<i class="calendar-dot train"></i>' : ""}</span></button>`,
+        `<button type="button" data-day="${date}" class="${day.getMonth() !== m ? "outside" : ""} ${date === today ? "today" : ""} ${selected ? "selected" : ""}" aria-pressed="${selected}" aria-label="${esc(fmtDate(date))}, ${statusLabels[status]}${trained ? ", entrenamiento" : ""}${scheduledDates.has(date) ? ", cita agendada" : ""}"><span>${day.getDate()}</span><span class="calendar-dots">${status ? `<i class="calendar-dot ${status}"></i>` : ""}${trained ? '<i class="calendar-dot train"></i>' : ""}${scheduledDates.has(date) ? '<i class="calendar-dot appointment"></i>' : ""}</span></button>`,
       );
     }
     $("calendarMonth").textContent = new Intl.DateTimeFormat("es-EC", {
@@ -543,24 +594,54 @@
       year: "numeric",
     }).format(calendarCursor);
     $("calendarGrid").innerHTML = cells.join("");
-    $("selectedDateTitle").textContent = fmtDate(selectedCalendarDate, {
+    if (activeDay)
+      $("calendarGrid").querySelector(`[data-day="${activeDay}"]`)?.focus({ preventScroll: true });
+
+    const date = selectedCalendarDate;
+    const entry = entriesByDate.get(date);
+    const status = statusOf(date);
+    $("selectedDateTitle").textContent = fmtDate(date, {
       weekday: "long",
       day: "numeric",
       month: "long",
     });
-    let e = getEntries().find((e) => e.date === selectedCalendarDate);
-    $("selectedDayDesc").textContent = e
-      ? "Estas son las medidas que anotaste ese día."
-      : "Todavía no hay mediciones registradas este día.";
-    $("selectedDayMeasurements").innerHTML = e
+    $("dayStatus").textContent = statusLabels[status];
+    $("dayStatus").className = "day-status " + status;
+    for (const button of $$("[data-status]", $("dayActions"))) {
+      const value = button.dataset.status;
+      button.hidden = !value && (!status || !!entry);
+      if (value) {
+        button.setAttribute("aria-pressed", value === status);
+        button.disabled = !!entry && value === "missed";
+      }
+    }
+    $("selectedDayDesc").textContent = entry
+      ? "Mediciones registradas"
+      : status === "measured"
+        ? "Marcaste el día como medido. Puedes añadir los valores ahora."
+        : status === "missed"
+          ? "Marcaste este día como no medido."
+          : "Marca el estado de este día o registra los valores de la medición.";
+    const appointments = state.appointments.filter((appointment) => appointment.date === date);
+    $("selectedDayAppointments").innerHTML = appointments
+      .map(
+        (appointment) =>
+          `<div class="calendar-appointment">${icon("calendar")}<span>${esc(appointment.title)}</span><strong>${appointment.time || "Sin hora"}</strong></div>`,
+      )
+      .join("");
+    $("selectedDayAppointments").hidden = !appointments.length;
+    $("selectedDayMeasurements").innerHTML = entry
       ? metrics
-          .filter((m) => isVal(e[m.key]))
+          .filter((metric) => isVal(entry[metric.key]))
           .map(
-            (m) =>
-              `<div class="day-detail-row"><span>${esc(m.name)}</span><strong>${nfmt(Number(e[m.key]))} ${m.unit}</strong></div>`,
+            (metric) =>
+              `<div class="day-detail-row"><span>${esc(metric.name)}</span><strong>${nfmt(Number(entry[metric.key]))} ${metric.unit}</strong></div>`,
           )
           .join("")
-      : '<div class="empty-recent">Pulsa el botón de abajo para comenzar.</div>';
+      : "";
+    $("calendarAddBtn").innerHTML = entry
+      ? `${icon("edit")} Editar medición`
+      : `${icon("plus")} Registrar medición`;
   }
   function renderGuide() {
     $("guideGrid").innerHTML = metrics
@@ -572,7 +653,17 @@
       .join("");
   }
   function render() {
-    if (view === "dashboard") {
+    if (view === "general") {
+      coach.renderHome();
+    } else if (view === "agenda") {
+      coach.renderAgenda();
+    } else if (view === "metas") {
+      coach.renderGoals();
+    } else if (view === "clientes") {
+      directory.show();
+    } else if (view === "dashboard") {
+      directory.renderProfile(activeClient);
+      renderCalendar();
       renderKpis();
       renderChart();
       renderRecent();
@@ -582,8 +673,6 @@
       renderHistory();
     } else if (view === "objetivos") {
       renderGoals();
-    } else if (view === "calendario") {
-      renderCalendar();
     } else if (view === "guia") {
       renderGuide();
     }
@@ -601,6 +690,7 @@
     renderChart();
   });
   $("historySearch").addEventListener("input", renderHistory);
+  $("editClient").onclick = () => directory.openEditor(activeClient);
   $("goalsGrid").addEventListener("submit", (e) => {
     let f = e.target.closest("[data-goal]");
     if (!f) return;
@@ -659,6 +749,19 @@
     if (!b) return;
     selectedCalendarDate = b.dataset.day;
     calendarCursor = parseDate(selectedCalendarDate);
+    renderCalendar();
+  };
+  $("dayActions").onclick = (event) => {
+    const button = event.target.closest("[data-status]");
+    const date = selectedCalendarDate;
+    if (!button || !activeClient || state.entries.some((entry) => entry.date === date)) return;
+    const previous = state.checkins[date];
+    if (button.dataset.status) state.checkins[date] = button.dataset.status;
+    else delete state.checkins[date];
+    if (!persist()) {
+      if (previous) state.checkins[date] = previous;
+      else delete state.checkins[date];
+    }
     renderCalendar();
   };
   $("calendarAddBtn").onclick = () => {
@@ -787,6 +890,9 @@
       (r) => r.id !== editingId && (!duplicate || r.id !== duplicate.id),
     );
     state.entries.push(obj);
+    delete state.checkins[ds];
+    selectedCalendarDate = ds;
+    calendarCursor = parseDate(ds);
     state.entries.sort((a, b) => a.date.localeCompare(b.date));
     const saved = persist();
     closeModal();
@@ -843,13 +949,20 @@
   $("importJSON").onclick = () => $("importFile").click();
   $("importFile").onchange = async (event) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    const clientId = activeClient?.id;
+    if (!file || !clientId) return;
     try {
       const backup = JSON.parse(await file.text());
       if (!["FitBody3D", "FitMetric"].includes(backup?.app) || backup.version !== 1)
         throw new Error("Formato incompatible");
       const restored = normalizeState(backup.data);
-      if (!confirm("¿Reemplazar tus mediciones, objetivos y entrenamientos con este respaldo?")) return;
+      if (activeClient?.id !== clientId) return;
+      if (
+        !confirm(
+          `¿Reemplazar las mediciones, metas y calendario de ${activeClient.name} con este respaldo?`,
+        )
+      )
+        return;
       state = restored;
       const saved = persist();
       render();
@@ -861,12 +974,11 @@
     }
   };
   $("clearAll").onclick = () => {
-    if (!confirm("¿Borrar todas las mediciones, objetivos y días de entrenamiento de este navegador?"))
-      return;
+    if (!confirm(`¿Borrar las mediciones, metas y calendario de ${activeClient.name}?`)) return;
     state = emptyState();
     const saved = persist();
     render();
-    if (saved) toast("Datos borrados de este navegador");
+    if (saved) toast("Seguimiento borrado");
   };
 
   const model = window.createBodyViewer({
@@ -882,6 +994,11 @@
     zoomOut: $("zoomOut"),
     rotation: $("rotationLabel"),
     onSelect: selectMetric,
+    onTypeChange(type) {
+      if (!activeClient) return;
+      activeClient.model = type;
+      persist();
+    },
   });
 
   function renderSelection() {
@@ -902,7 +1019,69 @@
     $("chartSection").scrollIntoView({ block: "nearest" });
   };
 
+  function openClient(client, date = today, section = "dashboard") {
+    activeClient = client;
+    state = client.data;
+    selectedMetric = "cintura";
+    chartWindow = "90";
+    $("chartWindow").value = chartWindow;
+    $("historySearch").value = "";
+    selectedCalendarDate = validDate(date) ? date : today;
+    calendarCursor = parseDate(selectedCalendarDate);
+    model.setType(client.model || (client.gender === "female" ? "female" : "male"));
+    model.reset();
+    navigate(section);
+    if (section === "dashboard") $("dashboardTitle").focus({ preventScroll: true });
+  }
+
+  const directory = window.createClientDirectory({
+    $,
+    icon,
+    escape: esc,
+    nfmt,
+    fmtDate,
+    today,
+    normalizeState,
+    emptyState,
+    loadLegacy,
+    toast,
+    sample: window.fitBodySampleClient(dateISO, plusDays),
+    onOpen: openClient,
+    onUpdate(client) {
+      activeClient = client;
+      state = client.data;
+      model.setType(client.model || (client.gender === "female" ? "female" : "male"));
+      render();
+    },
+    onRemove() {
+      navigate("clientes");
+      $("createClient").focus();
+    },
+  });
+
+  const coach = window.createCoachOverview({
+    $,
+    icon,
+    esc,
+    today,
+    fmtDate,
+    validDate,
+    directory,
+    readGoal,
+    openClient,
+    toast,
+  });
+
+  $$("[data-new-appointment]").forEach((button) => (button.onclick = () => coach.openEditor()));
+  $("coachStats").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-coach-nav]");
+    if (button) navigate(button.dataset.coachNav);
+  });
+
   createFormFields();
   buildMetricSelectors();
-  navigate("dashboard");
+  new ResizeObserver(() => {
+    if (view === "dashboard") renderChart();
+  }).observe($("chartContainer"));
+  navigate("general");
 })();

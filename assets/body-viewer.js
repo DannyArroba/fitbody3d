@@ -216,6 +216,7 @@
     zoomOut,
     rotation,
     onSelect,
+    onTypeChange,
   }) {
     const ctx = canvas.getContext("2d");
     let drawMesh;
@@ -228,13 +229,6 @@
       drag = null,
       hotspots = [];
 
-    const modelKey = "fitbody3d-model-v1";
-    try {
-      type.value = localStorage.getItem(modelKey) === "female" ? "female" : "male";
-    } catch {
-      type.value = "male";
-    }
-
     function updateReference() {
       const { reference, label } = models[type.value];
       const image = fallback.querySelector("img");
@@ -242,14 +236,15 @@
       image.alt = `Vista frontal del modelo corporal ${label}`;
     }
 
-    type.addEventListener("change", () => {
-      try {
-        localStorage.setItem(modelKey, type.value);
-      } catch {
-        // The selector remains usable when browser storage is unavailable.
-      }
+    function setType(value) {
+      type.value = value === "female" ? "female" : "male";
       if (drawMesh) schedule();
       else updateReference();
+    }
+
+    type.addEventListener("change", () => {
+      setType(type.value);
+      onTypeChange(type.value);
     });
 
     function showFallback() {
@@ -264,7 +259,7 @@
       drawMesh = createRenderer(mesh);
     } catch {
       showFallback();
-      return { select() {} };
+      return { select() {}, setType, reset() {} };
     }
     mesh.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
@@ -339,11 +334,12 @@
 
     front.onclick = () => turn(0);
     back.onclick = () => turn(Math.PI);
-    reset.onclick = () => {
+    const resetView = () => {
       zoom = 1;
       zoomBy(0);
       turn(0);
     };
+    reset.onclick = resetView;
     zoomOut.onclick = () => zoomBy(-0.12);
     zoomIn.onclick = () => zoomBy(0.12);
     canvas.addEventListener("pointerdown", (event) => {
@@ -390,6 +386,8 @@
     resize();
 
     return {
+      setType,
+      reset: resetView,
       select(key) {
         selected = key;
         schedule();

@@ -1,32 +1,38 @@
 ﻿# FitBody3D
 
-Seguimiento de medidas corporales con un visor 3D interactivo. Registra peso y perímetros, consulta tendencias por zona y organiza tus objetivos y entrenamientos.
+Panel de seguimiento corporal para coaches. Organiza clientes, planifica citas y consulta la evolución de cada persona desde su perfil.
 
-[**Abrir FitBody3D**](https://dannyarroba.github.io/fitbody3d/)
+[**Abrir FitBody3D en GitHub Pages**](https://dannyarroba.github.io/fitbody3d/)
 
-![Panel de FitBody3D con el gráfico de evolución y el visor corporal](assets/preview.webp)
+![Panel general del coach con clientes, citas y objetivos](assets/preview.webp)
 
 ## Funciones
 
-- Registra mediciones con fecha y notas. Busca, edita o elimina registros desde el historial.
-- Compara la evolución por zona en centímetros o el peso en kilogramos.
-- Alterna entre modelos masculino y femenino. Gira el cuerpo, usa el zoom y selecciona una zona para ver dónde colocar la cinta.
-- Consulta objetivos, mediciones y entrenamientos en el calendario.
-- Descarga CSV para Excel o exporta y restaura un respaldo JSON.
+- **Panel general.** Consulta las próximas citas, las mediciones del día y el total de metas alcanzadas.
+- **Perfiles de clientes.** Registra el nombre, género, estatura y peso inicial de cada persona. Puedes subir su foto desde el recuadro del perfil o usar una foto de referencia.
+- **Agenda y calendario.** Agenda citas y marca cada día como medido o no medido. Las citas enlazan directamente al día correspondiente del cliente.
+- **Seguimiento individual.** Guarda medidas con fecha y notas, consulta su historial y gráficos, y define objetivos por zona.
+- **Visor 3D.** Alterna entre los modelos femenino y masculino, gira el cuerpo y selecciona una zona para consultar cómo medirla.
+- **Exportación.** Descarga CSV compatible con Excel y respalda el seguimiento de cada cliente en JSON.
+
+El panel incluye a **Valeria Torres**, un perfil ficticio con foto generada, mediciones, citas y objetivos. Puedes explorar su seguimiento y eliminar el perfil cuando quieras.
+
+![Perfil de Valeria Torres con calendario, gráfico y visor 3D](assets/profile-preview.webp)
 
 ## Ejecutar en local
 
-Abre `index.html` en tu navegador o sirve la carpeta del proyecto con Python.
+Abre `index.html` en el navegador o ejecuta el servidor de Python desde la carpeta del proyecto.
 
 ```bash
 python -m http.server 8000
 ```
 
-Abre [http://localhost:8000](http://localhost:8000). El sitio se publica desde la rama `main` con GitHub Pages.
+Abre [http://localhost:8000](http://localhost:8000).
 
 ## Implementación
 
-- **Interfaz.** HTML, CSS adaptable y JavaScript, con Canvas y SVG para la interacción y los gráficos.
-- **Modelos.** Mallas originales de superficie continua, generadas mediante secciones transversales y renderizadas con WebGL. El script `scripts/build_model.py` permite regenerarlas con NumPy, SciPy y scikit-image.
-- **Persistencia.** Mediciones, objetivos y entrenamientos se guardan en `localStorage`. Para traslados entre navegadores o dispositivos, exporta e importa el respaldo JSON. Los respaldos de la versión anterior también son compatibles.
+- **Interfaz.** HTML, CSS adaptable y JavaScript. Los gráficos usan SVG y el visor combina WebGL y Canvas.
+- **Modelos.** Las mallas originales se generan con el script `scripts/build_model.py`, que usa NumPy, SciPy y scikit-image.
+- **Datos.** `localStorage` guarda cada perfil por separado. Las fotos se procesan y guardan en el navegador. El sitio carece de cuentas y sincronización entre dispositivos. El respaldo JSON incluye las mediciones, metas y calendarios de cada cliente.
+- **Publicación.** GitHub Pages sirve los archivos estáticos desde la rama `main`.
 - **Tipografía.** Manrope, distribuida con su licencia SIL Open Font License. [Ver licencia](assets/manrope-OFL.txt)

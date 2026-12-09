@@ -3,17 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#f4f4ee" />
+    <meta name="theme-color" content="#0b1219" />
     <meta
       name="description"
-      content="FitBody3D reúne tus mediciones corporales, gráficos de progreso y una guía visual 3D."
+      content="Organiza el seguimiento corporal de tus clientes con calendarios de medición, objetivos y un visor 3D."
     />
-    <title>FitBody3D · Seguimiento corporal</title>
+    <title>FitBody3D · Seguimiento de clientes</title>
     <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./assets/styles.css" />
     <script defer src="./assets/model-data.js"></script>
     <script defer src="./assets/model-data-female.js"></script>
     <script defer src="./assets/body-viewer.js"></script>
+    <script defer src="./assets/clients.js"></script>
+    <script defer src="./assets/coach.js"></script>
     <script defer src="./assets/app.js"></script>
   </head>
   <body>
@@ -31,40 +33,60 @@
               /></svg
           ></span>
           <div class="brand-name">FitBody<span>3D</span><small>Seguimiento corporal</small></div>
+          <button type="button" class="icon-btn sidebar-close" id="closeMenu" aria-label="Cerrar menú">
+            <span data-icon="x"></span>
+          </button>
         </div>
-        <div class="nav-group-label">SEGUIMIENTO</div>
-        <nav class="nav" aria-label="Secciones">
-          <button class="nav-link active" data-view="dashboard">
-            <span class="nav-icon" data-icon="layout"></span><span>Resumen</span>
+        <div class="nav-group-label">PANEL DEL COACH</div>
+        <nav class="nav primary-nav" aria-label="Panel del coach">
+          <button class="nav-link active" data-view="general" aria-current="page">
+            <span class="nav-icon" data-icon="layout"></span><span>Resumen general</span>
           </button>
-          <button class="nav-link" data-view="medidas">
-            <span class="nav-icon" data-icon="ruler"></span><span>Historial</span>
+          <button class="nav-link" data-view="clientes">
+            <span class="nav-icon" data-icon="users"></span><span>Clientes</span>
           </button>
-          <button class="nav-link" data-view="cuerpo">
-            <span class="nav-icon" data-icon="body"></span><span>Visor corporal</span>
+          <button class="nav-link" data-view="agenda">
+            <span class="nav-icon" data-icon="calendar"></span><span>Agenda</span>
           </button>
-          <button class="nav-link" data-view="objetivos">
-            <span class="nav-icon" data-icon="target"></span><span>Objetivos</span>
-          </button>
-          <button class="nav-link" data-view="calendario">
-            <span class="nav-icon" data-icon="calendar"></span><span>Calendario</span>
+          <button class="nav-link" data-view="metas">
+            <span class="nav-icon" data-icon="target"></span><span>Objetivos generales</span>
           </button>
         </nav>
-        <div class="nav-group-label second-group">HERRAMIENTAS</div>
-        <nav class="nav">
-          <button class="nav-link" data-view="guia">
-            <span class="nav-icon" data-icon="info"></span><span>Guía de medición</span>
-          </button>
-          <button class="nav-link" data-view="datos">
-            <span class="nav-icon" data-icon="download"></span><span>Datos y respaldos</span>
-          </button>
-        </nav>
+        <div id="clientNavigation" hidden>
+          <div class="nav-group-label">SEGUIMIENTO INDIVIDUAL</div>
+          <nav class="nav" aria-label="Secciones">
+            <button class="nav-link" data-view="dashboard">
+              <span class="nav-icon" data-icon="layout"></span><span>Resumen</span>
+            </button>
+            <button class="nav-link" data-view="medidas">
+              <span class="nav-icon" data-icon="ruler"></span><span>Historial</span>
+            </button>
+            <button class="nav-link" data-view="cuerpo">
+              <span class="nav-icon" data-icon="body"></span><span>Visor corporal</span>
+            </button>
+            <button class="nav-link" data-view="objetivos">
+              <span class="nav-icon" data-icon="target"></span><span>Objetivos</span>
+            </button>
+            <button class="nav-link" data-view="calendario">
+              <span class="nav-icon" data-icon="calendar"></span><span>Calendario</span>
+            </button>
+          </nav>
+          <div class="nav-group-label second-group">HERRAMIENTAS</div>
+          <nav class="nav">
+            <button class="nav-link" data-view="guia">
+              <span class="nav-icon" data-icon="info"></span><span>Guía de medición</span>
+            </button>
+            <button class="nav-link" data-view="datos">
+              <span class="nav-icon" data-icon="download"></span><span>Datos y respaldos</span>
+            </button>
+          </nav>
+        </div>
         <div class="sidebar-bottom">
           <div class="side-tip">
             <span data-icon="shield"></span>
             <div>
               <strong>Almacenamiento local</strong>
-              <p>Tus registros quedan en este navegador.</p>
+              <p>Los perfiles y sus fotos quedan en este navegador.</p>
             </div>
           </div>
         </div>
@@ -81,14 +103,15 @@
               aria-expanded="false"
             >
               <span data-icon="menu"></span></button
-            ><span class="breadcrumb">Seguimiento <b>/</b> <span id="crumb">Resumen</span></span>
+            ><span class="breadcrumb">Panel del coach <b>/</b> <span id="crumb">Resumen</span></span>
           </div>
           <div class="top-right">
-            <button class="header-day" id="todayBtn" title="Ir al calendario">
+            <button class="header-day" id="todayBtn" title="Ver agenda de hoy">
               <span data-icon="calendar"></span><span id="headerDate"></span></button
             ><button
               class="icon-btn"
               id="avatarBtn"
+              hidden
               title="Datos y respaldos"
               aria-label="Datos y respaldos"
             >
@@ -97,15 +120,192 @@
           </div>
         </header>
         <main class="main-content" id="mainContent">
-          <section class="view active" id="view-dashboard" aria-labelledby="dashboardTitle">
-            <div class="welcome-row">
+          <section class="view active" id="view-general" aria-labelledby="coachTitle">
+            <div class="coach-hero">
               <div>
-                <h1 id="dashboardTitle">Seguimiento corporal</h1>
-                <p class="page-lead">Registra tus medidas y observa cómo cambian con el tiempo.</p>
+                <h1 id="coachTitle">Panel del coach</h1>
+                <p class="page-lead">Consulta las próximas mediciones y el avance de tus clientes.</p>
               </div>
-              <button class="btn btn-accent" data-add>
-                <span data-icon="plus"></span> Nueva medición
+              <div class="profile-actions">
+                <button class="btn btn-subtle" data-new-appointment>
+                  <span data-icon="calendar"></span> Agendar cita
+                </button>
+                <button class="btn btn-accent" data-new-client>
+                  <span data-icon="plus"></span> Nuevo cliente
+                </button>
+              </div>
+            </div>
+            <div class="coach-stats" id="coachStats"></div>
+            <div class="coach-columns">
+              <article class="panel">
+                <div class="panel-heading">
+                  <h2>Próximas citas</h2>
+                  <button class="text-link" data-nav="agenda">Ver agenda ↗</button>
+                </div>
+                <div class="coach-list" id="upcomingList"></div>
+              </article>
+              <article class="panel">
+                <div class="panel-heading">
+                  <h2>Mediciones de hoy</h2>
+                  <button class="text-link" data-nav="clientes">Ver clientes ↗</button>
+                </div>
+                <div class="coach-list" id="coachClientList"></div>
+              </article>
+            </div>
+          </section>
+          <section class="view" id="view-agenda" aria-labelledby="agendaTitle">
+            <div class="section-intro">
+              <div>
+                <h1 id="agendaTitle">Agenda</h1>
+                <p class="page-lead">
+                  Planifica citas de medición y abre el día correspondiente en cada perfil.
+                </p>
+              </div>
+              <button class="btn btn-accent" data-new-appointment>
+                <span data-icon="plus"></span> Agendar cita
               </button>
+            </div>
+            <div class="panel">
+              <div class="panel-heading agenda-heading">
+                <h2>Citas de seguimiento</h2>
+                <label class="panel-control"
+                  ><select id="agendaFilter" aria-label="Filtrar citas">
+                    <option value="upcoming">Próximas</option>
+                    <option value="past">Pasadas</option>
+                    <option value="all">Todas</option>
+                  </select></label
+                >
+              </div>
+              <div class="coach-list" id="agendaList"></div>
+            </div>
+          </section>
+          <section class="view" id="view-metas" aria-labelledby="overallGoalsTitle">
+            <div class="section-intro">
+              <div>
+                <h1 id="overallGoalsTitle">Objetivos generales</h1>
+                <p class="page-lead">Consulta las metas y el progreso de todos tus clientes.</p>
+              </div>
+              <button class="btn btn-subtle" data-nav="clientes">
+                <span data-icon="users"></span> Ver clientes
+              </button>
+            </div>
+            <div class="overall-goals" id="overallGoals"></div>
+          </section>
+          <section class="view" id="view-clientes" aria-labelledby="clientsTitle">
+            <div class="section-intro clients-intro">
+              <div>
+                <h1 id="clientsTitle">Clientes</h1>
+                <p class="page-lead">
+                  Organiza las mediciones, el calendario y las metas de cada persona.
+                </p>
+              </div>
+              <button class="btn btn-accent" id="createClient">
+                <span data-icon="plus"></span> Nuevo cliente
+              </button>
+            </div>
+            <div class="legacy-notice panel" id="legacyNotice" hidden>
+              <span data-icon="database"></span>
+              <p>Puedes asignar las mediciones anteriores al crear un perfil.</p>
+            </div>
+            <div class="clients-toolbar" id="clientsToolbar" hidden>
+              <label class="search-wrap"
+                ><span data-icon="search"></span
+                ><input
+                  type="search"
+                  id="clientSearch"
+                  placeholder="Buscar por nombre"
+                  aria-label="Buscar clientes"
+              /></label>
+              <span id="clientsCount" aria-live="polite"></span>
+            </div>
+            <div class="clients-grid" id="clientsGrid"></div>
+            <div class="panel clients-empty" id="clientsEmpty" hidden>
+              <span class="client-empty-icon" data-icon="users"></span>
+              <h2 id="clientsEmptyTitle">Crea tu primer perfil</h2>
+              <p id="clientsEmptyText">
+                Añade el nombre de tu cliente para empezar a registrar sus mediciones.
+              </p>
+              <button class="btn btn-subtle" id="createFirstClient">
+                <span data-icon="plus"></span> Crear perfil
+              </button>
+            </div>
+          </section>
+          <section class="view" id="view-dashboard" aria-labelledby="dashboardTitle">
+            <div class="profile-banner panel">
+              <div class="profile-identity">
+                <div class="client-avatar profile-avatar">
+                  <img id="profilePhoto" alt="" hidden /><span id="profileInitials"></span>
+                </div>
+                <div class="profile-name">
+                  <div class="profile-label" id="profileLabel">Perfil del cliente</div>
+                  <h1 id="dashboardTitle" tabindex="-1"></h1>
+                  <dl class="profile-facts" id="profileFacts"></dl>
+                </div>
+              </div>
+              <div class="profile-actions">
+                <button class="btn btn-subtle" id="editClient">
+                  <span data-icon="edit"></span> Editar perfil
+                </button>
+                <button class="btn btn-accent" data-add>
+                  <span data-icon="plus"></span> Nueva medición
+                </button>
+              </div>
+            </div>
+            <div class="profile-section-heading"><h2>Calendario de mediciones</h2></div>
+            <div class="calendar-layout profile-calendar" id="profileCalendar">
+              <div class="panel calendar-card">
+                <div class="calendar-heading">
+                  <button class="ghost-icon" id="prevMonth" aria-label="Mes anterior">
+                    <span data-icon="chevron-left"></span>
+                  </button>
+                  <h2 id="calendarMonth"></h2>
+                  <button class="ghost-icon" id="nextMonth" aria-label="Mes siguiente">
+                    <span data-icon="chevron-right"></span></button
+                  ><button class="btn btn-small btn-subtle" id="calendarToday">Hoy</button>
+                </div>
+                <div class="calendar-weekheads">
+                  <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span
+                  ><span>Sáb</span><span>Dom</span>
+                </div>
+                <div class="calendar-grid" id="calendarGrid"></div>
+                <div class="calendar-key">
+                  <span><i class="key-dot filled"></i> Medido</span
+                  ><span><i class="key-dot missed"></i> No medido</span
+                  ><span><i class="key-dot training"></i> Entrenamiento</span
+                  ><span><i class="key-dot appointment"></i> Cita</span>
+                </div>
+              </div>
+              <div class="panel calendar-detail">
+                <div class="day-heading">
+                  <h2 id="selectedDateTitle">Hoy</h2>
+                  <span class="day-status" id="dayStatus"></span>
+                </div>
+                <div class="day-actions" id="dayActions" role="group" aria-label="Estado de la medición">
+                  <button
+                    type="button"
+                    class="btn btn-small btn-subtle"
+                    data-status="measured"
+                    aria-pressed="false"
+                  >
+                    Medido
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-small btn-subtle"
+                    data-status="missed"
+                    aria-pressed="false"
+                  >
+                    No medido
+                  </button>
+                  <button type="button" class="text-link" data-status="">Quitar marca</button>
+                </div>
+                <p id="selectedDayDesc" class="muted"></p>
+                <div id="selectedDayAppointments" hidden></div>
+                <div id="selectedDayMeasurements"></div>
+                <button class="btn btn-accent full-btn" id="calendarAddBtn">
+                  <span data-icon="plus"></span> Registrar este día
+                </button>
+              </div>
             </div>
             <div class="dashboard-grid">
               <div class="dashboard-data">
@@ -260,7 +460,7 @@
                 </div>
                 <span class="table-count" id="historyCount"></span>
               </div>
-              <div class="table-scroll">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de mediciones">
                 <table class="data-table">
                   <thead id="historyHead"></thead>
                   <tbody id="historyBody"></tbody>
@@ -287,51 +487,6 @@
               </div>
             </div>
             <div class="goals-grid" id="goalsGrid"></div>
-          </section>
-          <section class="view" id="view-calendario">
-            <div class="section-intro">
-              <div>
-                <h1>Calendario</h1>
-                <p class="page-lead">Consulta tus mediciones y los días en que entrenaste.</p>
-              </div>
-              <button class="btn btn-accent" data-add>
-                <span data-icon="plus"></span> Registrar hoy
-              </button>
-            </div>
-            <div class="calendar-layout">
-              <div class="panel calendar-card">
-                <div class="calendar-heading">
-                  <button class="ghost-icon" id="prevMonth" aria-label="Mes anterior">
-                    <span data-icon="chevron-left"></span>
-                  </button>
-                  <h2 id="calendarMonth"></h2>
-                  <button class="ghost-icon" id="nextMonth" aria-label="Mes siguiente">
-                    <span data-icon="chevron-right"></span></button
-                  ><button class="btn btn-small btn-subtle" id="calendarToday">Hoy</button>
-                </div>
-                <div class="calendar-weekheads">
-                  <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span
-                  ><span>Sáb</span><span>Dom</span>
-                </div>
-                <div class="calendar-grid" id="calendarGrid"></div>
-                <div class="calendar-key">
-                  <span><i class="key-dot filled"></i> Con medición</span
-                  ><span><i class="key-dot training"></i> Entrenamiento</span>
-                </div>
-              </div>
-              <div class="panel calendar-detail">
-                <h2 id="selectedDateTitle">Hoy</h2>
-                <p id="selectedDayDesc" class="muted"></p>
-                <div id="selectedDayMeasurements"></div>
-                <button class="btn btn-accent full-btn" id="calendarAddBtn">
-                  <span data-icon="plus"></span> Registrar este día
-                </button>
-                <div class="calendar-tip">
-                  <span data-icon="info"></span> Una medición semanal suele mostrar tendencias más útiles
-                  que medir los perímetros a diario.
-                </div>
-              </div>
-            </div>
           </section>
           <section class="view" id="view-guia">
             <div class="section-intro">
@@ -368,7 +523,7 @@
             <div class="section-intro">
               <div>
                 <h1>Datos y respaldos</h1>
-                <p class="page-lead">Exporta tus mediciones o restaura un respaldo.</p>
+                <p class="page-lead">Exporta las mediciones del cliente o restaura un respaldo.</p>
               </div>
             </div>
             <div class="data-options-grid">
@@ -383,15 +538,15 @@
               <div class="panel data-option">
                 <div class="option-icon aqua"><span data-icon="database"></span></div>
                 <h2>Copia de seguridad</h2>
-                <p>Guarda tus registros, objetivos y rutina semanal en un archivo JSON.</p>
+                <p>Guarda las mediciones, objetivos y calendario de este cliente en JSON.</p>
                 <button class="btn btn-subtle full-btn" id="exportJSON">
                   Descargar respaldo <span>↗</span>
                 </button>
               </div>
               <div class="panel data-option">
                 <div class="option-icon blue"><span data-icon="upload"></span></div>
-                <h2>Restaurar mis datos</h2>
-                <p>Importa un archivo JSON de FitBody3D para recuperar tu información.</p>
+                <h2>Restaurar respaldo</h2>
+                <p>Importa un archivo JSON de FitBody3D para recuperar el seguimiento.</p>
                 <button class="btn btn-subtle full-btn" id="importJSON">
                   Seleccionar archivo <span>↗</span></button
                 ><input id="importFile" type="file" accept=".json,application/json" hidden />
@@ -400,12 +555,9 @@
             <div class="panel danger-zone">
               <div>
                 <h2>Empezar de nuevo</h2>
-                <p>
-                  Borra todos tus registros y metas de este navegador. Primero descarga una copia si
-                  quieres conservarlos.
-                </p>
+                <p>Borra las mediciones, metas y marcas del calendario de este cliente.</p>
               </div>
-              <button class="btn btn-danger" id="clearAll">Borrar mis datos</button>
+              <button class="btn btn-danger" id="clearAll">Borrar seguimiento</button>
             </div>
             <p class="storage-note">
               <span data-icon="shield"></span> Los datos se guardan localmente con almacenamiento del
@@ -488,6 +640,123 @@
         </form>
       </div>
     </div>
+    <dialog class="client-dialog record-modal" id="clientDialog" aria-labelledby="clientDialogTitle">
+      <form id="clientForm">
+        <div class="modal-header">
+          <div>
+            <h2 id="clientDialogTitle">Nuevo cliente</h2>
+            <p>El nombre es el único dato obligatorio.</p>
+          </div>
+          <button type="button" class="icon-btn" id="closeClientDialog" aria-label="Cerrar">
+            <span data-icon="x"></span>
+          </button>
+        </div>
+        <div class="modal-scroll">
+          <div class="photo-field">
+            <button
+              type="button"
+              class="avatar-upload"
+              id="chooseClientPhoto"
+              aria-label="Añadir foto del cliente"
+            >
+              <span class="client-avatar photo-preview">
+                <img id="clientPhotoPreview" alt="" hidden /><span id="clientPhotoInitials"></span>
+              </span>
+              <span class="avatar-upload-icon" id="photoBadge" data-icon="plus"></span>
+            </button>
+            <div class="photo-copy">
+              <strong>Foto del cliente</strong>
+              <p id="clientPhotoHint">Opcional · JPG, PNG o WebP</p>
+              <button type="button" class="btn btn-small photo-action" id="chooseClientPhotoText">
+                <span data-icon="upload"></span> <span id="clientPhotoAction">Subir foto</span>
+              </button>
+              <input
+                id="clientPhoto"
+                type="file"
+                aria-label="Foto del cliente"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                hidden
+              />
+              <button type="button" class="text-link" id="removeClientPhoto" hidden>Quitar foto</button>
+            </div>
+          </div>
+          <div class="client-fields">
+            <label class="field client-name-field"
+              ><span>Nombre completo</span
+              ><input id="clientName" maxlength="80" autocomplete="off" required autofocus
+            /></label>
+            <label class="field"
+              ><span>Género</span
+              ><select id="clientGender">
+                <option value="">Sin indicar</option>
+                <option value="female">Mujer</option>
+                <option value="male">Hombre</option>
+                <option value="other">Otro</option>
+              </select></label
+            >
+            <label class="field"
+              ><span>Estatura · cm</span
+              ><input id="clientHeight" type="number" min="30" max="300" step="0.1" inputmode="decimal"
+            /></label>
+            <label class="field"
+              ><span>Peso inicial · kg</span
+              ><input id="clientWeight" type="number" min="1" max="1000" step="0.1" inputmode="decimal"
+            /></label>
+          </div>
+          <label class="legacy-choice" id="legacyChoice" hidden
+            ><input id="assignLegacy" type="checkbox" /> Asignar los registros de FitBody3D anteriores a
+            este perfil</label
+          >
+          <p class="client-error" id="clientError" role="alert" hidden></p>
+        </div>
+        <div class="modal-footer client-dialog-footer">
+          <button type="button" class="btn btn-danger delete-client" id="deleteClient" hidden>
+            Eliminar perfil
+          </button>
+          <button type="button" class="btn btn-subtle" id="cancelClient">Cancelar</button>
+          <button type="submit" class="btn btn-accent" id="saveClient">
+            <span data-icon="check"></span> Guardar perfil
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="client-dialog record-modal" id="appointmentDialog" aria-labelledby="appointmentTitle">
+      <form id="appointmentForm">
+        <div class="modal-header">
+          <div>
+            <h2 id="appointmentTitle">Agendar cita</h2>
+            <p>Elige el cliente y la fecha del seguimiento.</p>
+          </div>
+          <button type="button" class="icon-btn" id="closeAppointment" aria-label="Cerrar">
+            <span data-icon="x"></span>
+          </button>
+        </div>
+        <div class="modal-scroll client-fields">
+          <label class="field client-name-field"
+            ><span>Cliente</span
+            ><select id="appointmentClient" required></select
+          ></label>
+          <label class="field"
+            ><span>Fecha</span><input id="appointmentDate" type="date" required
+          /></label>
+          <label class="field"><span>Hora</span><input id="appointmentTime" type="time" /></label>
+          <label class="field client-name-field"
+            ><span>Título</span
+            ><input id="appointmentName" maxlength="80" placeholder="Medición de seguimiento"
+          /></label>
+          <p class="client-error client-name-field" id="appointmentError" role="alert" hidden></p>
+        </div>
+        <div class="modal-footer client-dialog-footer">
+          <button type="button" class="btn btn-danger delete-client" id="deleteAppointment" hidden>
+            Eliminar cita
+          </button>
+          <button type="button" class="btn btn-subtle" id="cancelAppointment">Cancelar</button>
+          <button type="submit" class="btn btn-accent">
+            <span data-icon="check"></span> Guardar cita
+          </button>
+        </div>
+      </form>
+    </dialog>
     <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
   </body>
 </html>
