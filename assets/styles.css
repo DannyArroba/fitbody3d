@@ -608,6 +608,22 @@ svg {
 .body-panel .panel-heading {
   padding-bottom: 9px;
 }
+.model-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.model-actions select {
+  min-height: 30px;
+  color-scheme: dark;
+  color: #eff6dc;
+  background: #29382d;
+  border: 1px solid #ffffff28;
+  border-radius: 7px;
+  padding: 3px 5px;
+  font-size: 11px;
+  font-weight: 750;
+}
 .body-panel .ghost-icon {
   width: 30px;
   height: 30px;

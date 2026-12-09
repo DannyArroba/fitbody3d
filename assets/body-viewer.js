@@ -2,7 +2,7 @@
   "use strict";
 
   // The model faces +Z. Its anatomical left appears on the viewer's right.
-  const zones = {
+  const maleZones = {
     cuello: [0, 3.3, -0.027, 0.155, 0.143],
     hombros: [0, 2.94, -0.018, 0.742, 0.278],
     pecho: [0, 2.8, 0.005, 0.535, 0.328],
@@ -16,6 +16,36 @@
     musloD: [-0.24, 1.62, -0.05, 0.235, 0.26],
     pantorrillaI: [0.25, 0.8, -0.107, 0.166, 0.178],
     pantorrillaD: [-0.25, 0.8, -0.107, 0.166, 0.178],
+  };
+  const femaleZones = {
+    cuello: [0, 3.3, -0.027, 0.136, 0.143],
+    hombros: [0, 2.94, -0.018, 0.632, 0.278],
+    pecho: [0, 2.73, 0.032, 0.464, 0.391],
+    bicepI: [0.556, 2.64, -0.025, 0.129, 0.145],
+    bicepD: [-0.556, 2.64, -0.025, 0.129, 0.145],
+    antebrazoI: [0.612, 2.39, -0.047, 0.115, 0.127],
+    antebrazoD: [-0.612, 2.39, -0.047, 0.115, 0.127],
+    cintura: [0, 2.27, -0.028, 0.337, 0.234],
+    cadera: [0, 1.91, -0.058, 0.534, 0.313],
+    musloI: [0.247, 1.62, -0.05, 0.249, 0.268],
+    musloD: [-0.247, 1.62, -0.05, 0.249, 0.268],
+    pantorrillaI: [0.23, 0.8, -0.107, 0.154, 0.178],
+    pantorrillaD: [-0.23, 0.8, -0.107, 0.154, 0.178],
+  };
+
+  const models = {
+    male: {
+      zones: maleZones,
+      mesh: window.fitBodyMeshData,
+      reference: "./assets/body-reference.webp",
+      label: "masculino",
+    },
+    female: {
+      zones: femaleZones,
+      mesh: window.fitBodyFemaleMeshData,
+      reference: "./assets/body-reference-female.webp",
+      label: "femenino",
+    },
   };
 
   const vertexShader = `
@@ -47,6 +77,7 @@
     varying vec3 world;
     varying vec3 facing;
     uniform mediump float isRing;
+    uniform float female;
 
     void main() {
       if (isRing > .5) {
@@ -63,11 +94,18 @@
                      (1.0 - smoothstep(.55, .60, abs(world.x)));
       vec3 clay = vec3(.72, .48, .35) * (.46 + .70 * key);
       clay += fill * vec3(.18, .21, .26) + rim * vec3(.13, .07, .04);
-      vec3 fabric = vec3(.15, .18, .18) * (.73 + .8 * key) +
+      float neck = mix(2.89, 3.03, smoothstep(.08, .26, abs(world.x)));
+      float armhole = mix(.40, .37, smoothstep(2.65, 2.86, world.y));
+      float top = female * smoothstep(2.49, 2.50, world.y) *
+                  (1.0 - smoothstep(neck, neck + .01, world.y)) *
+                  (1.0 - smoothstep(armhole, armhole + .012, abs(world.x)));
+      vec3 fabricColor = mix(vec3(.15, .18, .18), vec3(.25, .19, .27), female);
+      vec3 fabric = fabricColor * (.73 + .8 * key) +
                     fill * vec3(.09, .12, .10) + rim * vec3(.05, .07, .06);
       float seam = (1.0 - smoothstep(0.0, .007, abs(world.y - 2.064))) +
                    (1.0 - smoothstep(0.0, .006, abs(world.y - hem - .025)));
-      gl_FragColor = vec4(mix(clay, fabric + seam * .045, shorts), 1.0);
+      vec3 topFabric = fabric + vec3(.14, .09, .11) * (.58 + key * .55);
+      gl_FragColor = vec4(mix(mix(clay, fabric + seam * .045, shorts), topFabric, top), 1.0);
     }`;
 
   function createRenderer(canvas) {
@@ -92,18 +130,10 @@
     gl.useProgram(program);
     gl.enable(gl.DEPTH_TEST);
 
-    const bytes = Uint8Array.from(atob(window.fitBodyMeshData), (char) => char.charCodeAt(0));
-    const header = new DataView(bytes.buffer);
-    const vertices = header.getUint32(0, true);
-    const indices = header.getUint32(4, true);
-    const positions = new Int16Array(bytes.buffer, 8, vertices * 3);
-    const normals = new Int8Array(bytes.buffer, 8 + vertices * 6, vertices * 3);
-    // Copy the index bytes since the quantized normals can end on an odd offset.
-    const faces = new Uint16Array(bytes.buffer.slice(8 + vertices * 9));
     const pos = gl.getAttribLocation(program, "position");
     const norm = gl.getAttribLocation(program, "normal");
     const uniforms = Object.fromEntries(
-      ["rotation", "aspect", "scale", "isRing"].map((name) => [
+      ["rotation", "aspect", "scale", "isRing", "female"].map((name) => [
         name,
         gl.getUniformLocation(program, name),
       ]),
@@ -114,25 +144,44 @@
       gl.bufferData(target, data, gl.STATIC_DRAW);
       return buffer;
     };
-    const positionBuffer = bindBuffer(gl.ARRAY_BUFFER, positions);
-    const normalBuffer = bindBuffer(gl.ARRAY_BUFFER, normals);
-    bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
+    const buffers = new Map();
+    function getBuffers(type) {
+      if (buffers.has(type)) return buffers.get(type);
+      const bytes = Uint8Array.from(atob(models[type].mesh), (char) => char.charCodeAt(0));
+      const header = new DataView(bytes.buffer);
+      const vertices = header.getUint32(0, true);
+      const positions = new Int16Array(bytes.buffer, 8, vertices * 3);
+      const normals = new Int8Array(bytes.buffer, 8 + vertices * 6, vertices * 3);
+      // Copy the index bytes since the quantized normals can end on an odd offset.
+      const faces = new Uint16Array(bytes.buffer.slice(8 + vertices * 9));
+      const modelBuffers = {
+        position: bindBuffer(gl.ARRAY_BUFFER, positions),
+        normal: bindBuffer(gl.ARRAY_BUFFER, normals),
+        faces: bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces),
+        count: header.getUint32(4, true),
+      };
+      buffers.set(type, modelBuffers);
+      return modelBuffers;
+    }
     const ringBuffer = gl.createBuffer();
 
-    return (cos, sin, width, height, scale, target) => {
+    return (type, cos, sin, width, height, scale, target) => {
+      const buffers = getBuffers(type);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(uniforms.rotation, cos, sin);
       gl.uniform2f(uniforms.aspect, 2 / width, 2 / height);
       gl.uniform1f(uniforms.scale, scale);
       gl.uniform1f(uniforms.isRing, 0);
+      gl.uniform1f(uniforms.female, type === "female" ? 1 : 0);
       gl.enableVertexAttribArray(pos);
       gl.enableVertexAttribArray(norm);
-      gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.position);
       gl.vertexAttribPointer(pos, 3, gl.SHORT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.normal);
       gl.vertexAttribPointer(norm, 3, gl.BYTE, true, 0, 0);
-      gl.drawElements(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.faces);
+      gl.drawElements(gl.TRIANGLES, buffers.count, gl.UNSIGNED_SHORT, 0);
 
       if (target) {
         const [x, y, z, rx, rz] = target;
@@ -162,6 +211,7 @@
     front,
     back,
     reset,
+    type,
     zoomIn,
     zoomOut,
     rotation,
@@ -178,8 +228,33 @@
       drag = null,
       hotspots = [];
 
+    const modelKey = "fitbody3d-model-v1";
+    try {
+      type.value = localStorage.getItem(modelKey) === "female" ? "female" : "male";
+    } catch {
+      type.value = "male";
+    }
+
+    function updateReference() {
+      const { reference, label } = models[type.value];
+      const image = fallback.querySelector("img");
+      image.src = reference;
+      image.alt = `Vista frontal del modelo corporal ${label}`;
+    }
+
+    type.addEventListener("change", () => {
+      try {
+        localStorage.setItem(modelKey, type.value);
+      } catch {
+        // The selector remains usable when browser storage is unavailable.
+      }
+      if (drawMesh) schedule();
+      else updateReference();
+    });
+
     function showFallback() {
       drawMesh = null;
+      updateReference();
       canvas.hidden = mesh.hidden = hint.hidden = true;
       fallback.classList.remove("hidden");
       [front, back, reset, zoomIn, zoomOut].forEach((control) => (control.disabled = true));
@@ -202,7 +277,8 @@
       const scale = Math.min(width / 2.5, height / 4.26) * zoom;
       const cos = Math.cos(angle),
         sin = Math.sin(angle);
-      drawMesh(cos, sin, width, height, scale, zones[selected]);
+      const { zones } = models[type.value];
+      drawMesh(type.value, cos, sin, width, height, scale, zones[selected]);
       ctx.clearRect(0, 0, width, height);
       hotspots = Object.entries(zones).map(([key, [x, y, z, rx, rz]]) => {
         const rotatedX = x * cos + z * sin;

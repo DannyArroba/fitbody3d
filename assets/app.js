@@ -877,6 +877,7 @@
     front: $("frontBtn"),
     back: $("backBtn"),
     reset: $("resetView"),
+    type: $("bodyType"),
     zoomIn: $("zoomIn"),
     zoomOut: $("zoomOut"),
     rotation: $("rotationLabel"),

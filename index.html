@@ -12,6 +12,7 @@
     <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./assets/styles.css" />
     <script defer src="./assets/model-data.js"></script>
+    <script defer src="./assets/model-data-female.js"></script>
     <script defer src="./assets/body-viewer.js"></script>
     <script defer src="./assets/app.js"></script>
   </head>
@@ -157,14 +158,20 @@
               <article class="panel body-panel" id="bodySection">
                 <div class="panel-heading">
                   <h2>Visor corporal <span class="badge-3d">3D</span></h2>
-                  <button
-                    id="resetView"
-                    class="ghost-icon"
-                    title="Reiniciar vista"
-                    aria-label="Reiniciar vista"
-                  >
-                    <span data-icon="rotate"></span>
-                  </button>
+                  <div class="model-actions">
+                    <select id="bodyType" aria-label="Modelo corporal">
+                      <option value="male">Masculino</option>
+                      <option value="female">Femenino</option>
+                    </select>
+                    <button
+                      id="resetView"
+                      class="ghost-icon"
+                      title="Reiniciar vista"
+                      aria-label="Reiniciar vista"
+                    >
+                      <span data-icon="rotate"></span>
+                    </button>
+                  </div>
                 </div>
                 <div class="model-controls">
                   <div class="segmented" role="group" aria-label="Orientación">
